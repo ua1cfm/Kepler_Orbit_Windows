@@ -1,104 +1,747 @@
 # Kepler Orbit for Windows
 
-**Satellite tracking, Doppler CAT control, SDR support and rotator automation for Windows**  
-Current development version: **v0.1.99**  
-Author: **UA1CFM**
+**Спутниковый трекер, Doppler CAT, SDR, поворотка и автоматическое сопровождение проходов для Windows**  
+Текущая версия документации: **v0.1.99**  
+Автор: **UA1CFM**
 
-Kepler Orbit for Windows is a WPF/.NET 8 application for amateur-radio satellite work. It combines orbit visualization, pass prediction, Doppler correction, transceiver CAT control, SDR frequency control, rotator tracking and automatic pass handling in one desktop program.
+Kepler Orbit for Windows — настольная WPF/.NET 8 программа для работы через любительские радиоспутники. В одном приложении объединены расчёт орбит и проходов, 2D/3D визуализация, Doppler-коррекция, управление трансивером, вывод частоты в SDR, управление поворотным устройством и автоматический выбор заранее отмеченных проходов.
 
-The program is designed both for normal manual operation and for unattended template-style monitoring: selected passes can be marked in advance, and at AOS the program can automatically make the satellite current, activate its previously selected frequency profile and start Doppler/CAT tracking.
+Программа рассчитана как на обычную ручную работу оператора, так и на **автоматическое шаблонное наблюдение**: можно заранее отметить нужные проходы в `PASSES`, после чего при наступлении AOS программа сама сделает спутник текущим, применит его сохранённый профиль частот/режимов и начнёт сопровождение.
 
----
-
-## Screenshots
-
-### 2D map — multiple satellites, true ground tracks and radio-visibility footprints
-
-![2D map](docs/screenshots/orbit-2d.png)
-
-### 3D globe — true orbital scale
-
-![3D globe](docs/screenshots/orbit-3d.png)
-
-### IC-9700 LAN CAT — working network connection
-
-![IC-9700 LAN CAT](docs/screenshots/icom-lan.png)
-
-### QTH / Observer
-
-![QTH observer](docs/screenshots/qth-observer.png)
-
-### GS-232B / Yaesu rotator control example
-
-![GS-232B rotator](docs/screenshots/rotator-gs232b.png)
-
-> Screenshots were taken during development. Minor visual details may differ between intermediate builds, while the functions described below correspond to v0.1.99.
+> Скриншоты ниже заново построены для документации по **XAML и текущей логике v0.1.99**. Они не используют старые промежуточные кадры разработки с незавершёнными орбитами.
 
 ---
 
-## Main features
+## Содержание
 
-- SGP4/SDP4 satellite propagation using **SGP.NET 1.6.2**.
-- 2D world map based on **Natural Earth 1:50m**.
-- 3D globe with true orbital radius `Earth radius + satellite altitude`.
-- Multiple satellites displayed simultaneously.
-- Current satellite selection from the satellite list, 2D map, 3D globe or PASSES table.
-- Radio-visibility footprints for each displayed satellite.
-- Satellite labels and active-satellite highlighting.
-- TRACK / QTH / SUN / MOON map centering.
-- Mouse rotation and wheel zoom in 3D.
-- Pass calculation with AOS / MAX / LOS, maximum elevation and azimuths.
-- UTC / local-time display switch.
-- AOS / LOS audio notifications.
-- Per-pass **AUTO** selection for unattended operation.
-- Frequency profiles from **SatPC32 Doppler.SQF**.
-- Online or local JSON transmitter profiles from **SatNOGS DB**.
-- Separate profile memory for each satellite.
-- RX-only profile support when uplink is absent.
-- Doppler correction for downlink and uplink.
-- NOR / REV tracking.
-- Manual TX frequency offset with symmetric slider and configurable range.
-- Direct Icom CI-V via serial COM.
-- Icom LAN control, tested with **IC-9700**.
-- OmniRig support, including the IC-9700PST satellite profile.
-- Separate RX-only output to SDR software.
-- GS-232B / Yaesu rotator control via TCP or COM.
-- Hamlib `rotctld` backend for additional rotator models.
-- SAT / SUN / MOON automatic rotator tracking.
-- PARK and PARK AFTER LOS.
-- Human-editable `settings.ini` in the user's AppData directory.
-- LAN password storage protected with Windows DPAPI for the current Windows user.
+- [Основные возможности](#основные-возможности)
+- [Скриншоты](#скриншоты)
+- [Системные требования](#системные-требования)
+- [Быстрый старт](#быстрый-старт)
+- [ORBIT / MAP](#1-orbit--map)
+- [PASSES и AUTO PASS](#2-passes-и-auto-pass)
+- [TRANSCEIVER / DOPPLER](#3-transceiver--doppler)
+- [Doppler.SQF и SatNOGS](#частотные-профили-dopplersqf-и-satnogs)
+- [Icom CI-V / COM](#icom-ci-v--com)
+- [Icom LAN / IC-9700](#icom-lan--ic-9700)
+- [OmniRig](#omnirig)
+- [SDR](#sdr-receiver)
+- [ROTATOR / Hamlib](#4-rotator)
+- [AUTO PASS без оператора](#автоматическое-наблюдение-без-оператора)
+- [Настройки и файлы](#настройки-и-файлы)
+- [Сборка из исходников](#сборка-из-исходников)
+- [Диагностика](#типичные-проблемы-и-диагностика)
 
 ---
 
-## System requirements
+## Основные возможности
 
-- Windows 10/11 x64.
-- .NET 8 Desktop Runtime for running a published binary, or .NET 8 SDK for building from source.
-- Visual Studio 2022 with **.NET desktop development** workload if building the project.
-- Network access is required only for features such as TLE/SatNOGS downloads or LAN-controlled equipment.
-
-Project technologies:
-
-- C#
-- WPF
-- .NET 8 (`net8.0-windows`)
-- SGP.NET 1.6.2
-- System.IO.Ports 8.0.0
+- Расчёт движения спутников по TLE через **SGP.NET 1.6.2**.
+- SGP4/SDP4, AZ/EL, дальность, скорость сближения и Doppler.
+- 2D-карта мира на базе **Natural Earth 1:50m**.
+- 3D-глобус с физическим радиусом орбиты `Rearth + altitude`.
+- Одновременное отображение нескольких выбранных спутников.
+- Отдельные орбиты, маркеры и зоны радиовидимости.
+- Выбор текущего спутника из списка, карты, глобуса или таблицы `PASSES`.
+- Центрирование 3D/2D: `TRACK / QTH / SUN / MOON`.
+- Настраиваемая толщина линий орбиты и радиовидимости.
+- Расчёт `AOS / MAX / LOS`, максимальной высоты и азимутов.
+- `UTC / LOC` — переключение отображаемого времени.
+- Звуковое оповещение AOS/LOS.
+- **AUTO PASS** — автоматическая очередь заранее отмеченных проходов.
+- Частотные профили из **SatPC32 Doppler.SQF**.
+- Частотные профили из **SatNOGS DB** через онлайн API или локальный JSON.
+- Запоминание выбранного профиля отдельно для каждого спутника.
+- Поддержка RX-only профилей, если uplink отсутствует.
+- Doppler для RX/downlink и TX/uplink.
+- `NOR / REV` для ручного offset-переноса.
+- `TX FREQUENCY OFFSET` с двусторонним ползунком и настраиваемым диапазоном.
+- Icom CI-V по COM.
+- Icom LAN; рабочая связка проверена с **IC-9700**.
+- OmniRig, включая спутниковую работу с `IC-9700PST`.
+- Отдельный RX-only выход для SDR-приёмника.
+- GS-232B / Yaesu по TCP или COM.
+- **Hamlib / rotctld** для других поворотных устройств.
+- Автоматическое сопровождение `SAT / SUN / MOON`.
+- `PARK` и `PARK AFTER LOS`.
+- Человекочитаемый `settings.ini`.
+- Защищённое хранение LAN-пароля средствами Windows DPAPI.
 
 ---
 
-## Building from source
+# Скриншоты
 
-1. Unpack the source archive or clone the repository.
-2. Open `KeplerOrbit.Windows.sln` in Visual Studio 2022.
-3. Make sure the **.NET desktop development** workload and .NET 8 SDK are installed.
-4. Allow Visual Studio to restore NuGet packages.
-5. Select `Release` or `Debug`.
-6. Use **Build → Build Solution**.
-7. Run with `F5` or start `KeplerOrbit.Windows.exe` from the output directory.
+## 2D ORBIT / MAP
 
-The main project file is:
+Текущая компоновка 2D-режима: QTH, список спутников, несколько орбит, зоны радиовидимости, HUD поворотки и переключатели отображения.
+
+![Kepler Orbit 2D map](docs/screenshots/orbit-map-clean.png)
+
+## 3D GLOBE
+
+3D-глобус использует истинный масштаб высоты спутника относительно Земли. Ручной поворот сбрасывается при выборе `TRACK / QTH / SUN / MOON`.
+
+![Kepler Orbit 3D globe](docs/screenshots/orbit-globe-clean.png)
+
+## PASSES + AUTO PASS
+
+В колонке `AUTO` можно заранее отметить проходы, которые программа должна активировать автоматически при наступлении AOS.
+
+![Kepler Orbit passes auto](docs/screenshots/passes-auto-clean.png)
+
+## TRANSCEIVER / DOPPLER
+
+Частотные профили, Icom LAN, текущая Doppler-компенсация, радар выбранного прохода, live AZ/EL и ручной TX offset.
+
+![Kepler Orbit transceiver doppler](docs/screenshots/transceiver-doppler-clean.png)
+
+## ROTATOR + HAMLIB
+
+Поворотка может управляться напрямую по GS-232B/Yaesu либо через универсальный сервер `rotctld` Hamlib.
+
+![Kepler Orbit rotator hamlib](docs/screenshots/rotator-hamlib-clean.png)
+
+---
+
+# Системные требования
+
+Для запуска:
+
+- Windows 10/11 x64;
+- .NET 8 Desktop Runtime;
+- доступ к сети — только если используются загрузка TLE, SatNOGS, Icom LAN или сетевые устройства.
+
+Для сборки:
+
+- Visual Studio 2022;
+- workload **.NET desktop development**;
+- .NET 8 SDK.
+
+Проект:
+
+```text
+C#
+WPF
+.NET 8 / net8.0-windows
+SGP.NET 1.6.2
+System.IO.Ports 8.0.0
+```
+
+---
+
+# Быстрый старт
+
+1. Запустите Kepler Orbit.
+2. На вкладке `ORBIT / MAP` задайте QTH:
+   - через Maidenhead Locator, либо
+   - LAT / LON / ALT.
+3. Загрузите TLE через `OPEN TLE` или `DOWNLOAD TLE`.
+4. Выберите спутник.
+5. На вкладке `PASSES` задайте минимальную высоту и нажмите `CALCULATE PASSES`.
+6. На вкладке `TRANSCEIVER / DOPPLER`:
+   - выберите профиль из Doppler.SQF/SatNOGS;
+   - настройте CAT;
+   - подключитесь к трансиверу;
+   - включите `AUTO DOPPLER`.
+7. При необходимости подключите SDR и поворотку.
+8. Для автоматической работы отметьте нужные строки в колонке `AUTO` таблицы `PASSES`.
+
+---
+
+# Инструкция пользователя
+
+## 1. ORBIT / MAP
+
+### QTH / OBSERVER
+
+Наблюдатель задаётся двумя способами.
+
+**Через Locator:**
+
+1. Введите Maidenhead locator, например `KO69AK`.
+2. Нажмите `APPLY QTH`.
+3. Координаты LAT/LON будут рассчитаны автоматически.
+
+**Через координаты:**
+
+1. Введите `LAT`, `LON` и `ALT, m`.
+2. Используйте функцию преобразования координат в locator.
+
+QTH используется для:
+
+- AZ/EL;
+- расчёта проходов;
+- определения AOS/LOS;
+- дальности и range rate;
+- Doppler;
+- геометрической радиовидимости;
+- автоматической поворотки.
+
+### TLE
+
+Кнопки:
+
+- `OPEN TLE` — открыть локальный TLE-файл;
+- `DOWNLOAD TLE` — загрузить TLE.
+
+Последний набор автоматически сохраняется в пользовательском каталоге программы и восстанавливается после запуска.
+
+### ACTIVE SATELLITE
+
+Текущий спутник — центральное состояние программы. Именно для него рассчитываются:
+
+- актуальные AZ/EL;
+- Doppler;
+- текущая частота;
+- профиль;
+- CAT;
+- SDR;
+- поворотка.
+
+### ONE SATELLITE / ALL SELECTED
+
+- `ONE SATELLITE` — рисуется только текущий спутник.
+- `ALL SELECTED` — текущий + выбранные в списке `DISPLAY SATELLITES`.
+
+Текущий спутник выделяется сильнее остальных.
+
+### Выбор спутника мышкой
+
+Двойной клик по спутнику/орбите/зоне радиовидимости на 2D/3D делает этот спутник текущим.
+
+Выбор синхронизируется с остальными частями интерфейса.
+
+### 2D MAP / 3D GLOBE
+
+**2D MAP** показывает:
+
+- карту мира;
+- ground track;
+- текущее положение;
+- footprint радиовидимости;
+- подписи спутников.
+
+**3D GLOBE** показывает:
+
+- Землю;
+- пространственную орбиту;
+- реальную высоту относительно Земли;
+- скрытие части орбиты за Землёй.
+
+Управление 3D:
+
+- колесо мыши — zoom;
+- ЛКМ + drag — вращение;
+- `TRACK / QTH / SUN / MOON` — сброс ручного поворота и переход к выбранному ракурсу.
+
+### SHOW
+
+- `SAT LABELS` — названия спутников;
+- `ROTATOR HUD` — фактические и целевые AZ/EL;
+- `AOS / LOS SOUND` — звуковые события прохождения радиогоризонта;
+- `UTC/LOC` — время UTC или локальное время Windows.
+
+### LINE WIDTH
+
+Можно отдельно менять толщину:
+
+- `ORBIT`;
+- `RADIO VIS`.
+
+Настройка действует и для 2D, и для 3D.
+
+---
+
+## 2. PASSES и AUTO PASS
+
+Вкладка рассчитывает проходы спутников относительно текущего QTH.
+
+Поля таблицы:
+
+- `AUTO`;
+- статус прохода;
+- спутник;
+- progress;
+- AOS;
+- MAX;
+- LOS;
+- MAX EL;
+- AZ AOS;
+- AZ MAX;
+- AZ LOS.
+
+### Статусы
+
+- зелёная `✓` — текущий выбранный спутник сейчас выше горизонта;
+- зелёная `●` — другой спутник сейчас выше горизонта;
+- красная `✕` — проход завершён;
+- пусто — будущий проход.
+
+### Двойной клик по строке
+
+Двойной клик:
+
+1. делает спутник текущим;
+2. **не переключает вкладку**;
+3. сохраняет именно выбранную строку прохода;
+4. передаёт этот проход в радар на вкладке Doppler;
+5. слева от радара показывает AOS/MAX/LOS именно выбранной строки.
+
+При этом **AZ/EL справа от радара всегда LIVE/NOW** и показывают реальное положение текущего спутника в настоящий момент.
+
+### AUTO PASS
+
+Поставьте галочку `AUTO` у проходов, которые нужно обслужить автоматически.
+
+При наступлении AOS выбранного прохода программа:
+
+1. делает соответствующий спутник текущим;
+2. закрепляет выбранный проход;
+3. восстанавливает последний выбранный профиль этого спутника;
+4. сбрасывает одноразовую установку режима;
+5. отправляет первую частоту и режим на подключённый трансивер;
+6. отправляет первую RX-частоту и режим на SDR;
+7. далее ведёт частоты по Doppler;
+8. поворотка, если AUTO TRACK уже включён, начинает сопровождать нового текущего спутника.
+
+После LOS спутник остаётся текущим до AOS следующего AUTO-прохода.
+
+При пересекающихся проходах активный AUTO-проход сохраняет приоритет до LOS, чтобы программа не переключалась между спутниками каждую секунду.
+
+После повторного расчёта проходов AUTO-метки сохраняются, если проход удаётся сопоставить по NORAD + AOS.
+
+---
+
+## 3. TRANSCEIVER / DOPPLER
+
+Здесь объединены:
+
+- частотные профили;
+- Doppler;
+- CAT;
+- SDR;
+- live AZ/EL;
+- radar выбранного прохода.
+
+## Частотные профили: Doppler.SQF и SatNOGS
+
+Включите:
+
+```text
+USE PROFILE (Doppler.SQF / SatNOGS DB)
+```
+
+чтобы программа использовала профиль выбранного спутника.
+
+При выключенной галочке используются ручные поля RX/TX.
+
+### Doppler.SQF
+
+Поддерживается внешний SatPC32 `Doppler.sqf`.
+
+Кнопки:
+
+- `IMPORT Doppler.SQF` — выбрать файл;
+- `RELOAD Doppler.SQF` — перечитать выбранный файл.
+
+Программа файл **не изменяет**.
+
+Поддерживается несколько транспондеров/профилей одного спутника.
+
+### SatNOGS DB
+
+Поддерживаются:
+
+- `SatNOGS DB ONLINE`;
+- `IMPORT SatNOGS JSON`.
+
+Данные SatNOGS используются только для чтения профилей.
+
+### Память профиля
+
+Для каждого спутника программа запоминает последний выбранный профиль. Это важно для AUTO PASS: при автоматическом переходе к спутнику должен применяться тот профиль/транспондер, который оператор выбрал для него ранее.
+
+### RX-only профиль
+
+Если профиль содержит валидную RX-частоту, но TX отсутствует или равна нулю:
+
+- профиль считается `RX ONLY`;
+- RX продолжает получать Doppler;
+- RX отправляется на трансивер/SDR;
+- TX не отправляется вообще;
+- `0 Hz` в радио не посылается.
+
+Если RX и TX совпадают и обе ненулевые — это нормальная валидная пара.
+
+---
+
+## Doppler
+
+При включённом `AUTO DOPPLER` частота пересчитывается постоянно.
+
+Общая логика:
+
+- RX/downlink корректируется по текущей радиальной скорости;
+- TX/uplink корректируется в противоположную сторону так, чтобы на спутнике получалась требуемая номинальная частота.
+
+### FOLLOW RADIO DIAL
+
+Позволяет сохранить ручной offset оператора поверх автоматического Doppler.
+
+`NOR / REV` задаёт направление переноса offset на TX.
+
+### TX FREQUENCY OFFSET
+
+Это отдельная пользовательская поправка **только для TX**.
+
+```text
+TX target = обычный TX Doppler + FOLLOW offset + TX FREQUENCY OFFSET
+```
+
+RX этой регулировкой не изменяется.
+
+Ползунок двусторонний относительно `0 Hz`.
+
+Поле `MAX ±` задаёт одинаковый предел в плюс и минус, например:
+
+```text
+MAX ± 2500 Hz
+```
+
+Шкала показывает:
+
+```text
+-MAX   -½MAX   0   +½MAX   +MAX
+```
+
+---
+
+# CAT
+
+## Icom CI-V / COM
+
+Прямое управление Icom через последовательный CI-V.
+
+Настраиваются:
+
+- COM;
+- BAUD;
+- CI-V address.
+
+По ПКМ на поле `CI-V ADDR` доступен список стандартных адресов основных моделей Icom.
+
+Для IC-9700 стандартный адрес:
+
+```text
+A2
+```
+
+В Native Satellite Mode программа использует модель:
+
+```text
+MAIN = RX / downlink
+SUB  = TX / uplink
+```
+
+---
+
+## Icom LAN / IC-9700
+
+Подтверждена рабочая LAN-связка с IC-9700.
+
+Поля программы:
+
+```text
+IP / HOST   IP трансивера
+PORT        50001
+USER        Network User
+PASS        Network Password
+CI-V ADDR   A2
+```
+
+Сетевая схема:
+
+```text
+UDP 50001   control / login
+UDP 50002   CI-V stream
+```
+
+LAN-handshake обрабатывает повторные `I-AM-HERE` и несколько попыток READY, поскольку IC-9700 может отвечать с различными временными задержками.
+
+Для спутниковой работы используется:
+
+```text
+SATELLITE MODE (MAIN = RX, SUB = TX)
+```
+
+Рабочая LAN-последовательность этой ветки считается отдельным стабильным checkpoint проекта.
+
+---
+
+## OmniRig
+
+Поддерживаются `RIG 1` и `RIG 2`.
+
+Кнопки:
+
+- `OMNIRIG SETUP` — открыть штатное окно настройки OmniRig;
+- `RELEASE OMNIRIG` — освободить COM-объекты и порт.
+
+При переходе обратно к прямому Icom/COM OmniRig освобождается, чтобы не оставлять COM-порт занятым.
+
+Для IC-9700 Satellite Mode рабочая схема проверялась со специальным профилем `IC-9700PST`.
+
+Для такого профиля RX/TX обновляются последовательным переключением спутниковых сторон. Это может вызывать кратковременное визуальное переключение дисплея трансивера, но позволяет реально передавать обе частоты.
+
+Режимы RX/TX (`USB`, `LSB`, `CW`, `FM` и др.) передаются отдельно и не должны переустанавливаться на каждом Doppler-тике.
+
+---
+
+# SDR RECEIVER
+
+SDR используется как **RX-only** устройство.
+
+В исходниках v0.1.99 предусмотрены два интерфейса:
+
+### Kenwood CAT через COM
+
+Команда частоты формата:
+
+```text
+FAxxxxxxxxxxx;
+```
+
+Подходит для программ, принимающих Kenwood-style CAT через виртуальную COM-пару, например HDSDR.
+
+### RIGCTL TCP
+
+Предусмотрен TCP интерфейс для SDR++ / SDR# / rigctl-совместимого плагина.
+
+### Передача режима SDR
+
+Режим берётся из **активного профиля** независимо от его источника:
+
+- Doppler.SQF;
+- SatNOGS.
+
+При переключении на другой спутник или другой профиль:
+
+1. отправляется первая RX-частота;
+2. **один раз** отправляется RX mode;
+3. далее при Doppler передаётся только частота.
+
+После этого пользователь может вручную изменить режим в SDR, и Kepler Orbit не должен постоянно возвращать его обратно.
+
+---
+
+## Радар прохода
+
+Радар на `TRANSCEIVER / DOPPLER` показывает траекторию:
+
+```text
+AOS → MAX → LOS
+```
+
+Если проход выбран двойным кликом в `PASSES`, радар показывает **именно этот проход**, а не автоматически ближайший.
+
+Слева от радара:
+
+- статус прохода;
+- countdown;
+- AOS;
+- MAX;
+- LOS.
+
+Справа:
+
+- текущий AZ;
+- текущий EL.
+
+AZ/EL справа всегда остаются LIVE/NOW и не зависят от того, какой будущий/прошедший проход выбран в таблице.
+
+---
+
+# 4. ROTATOR
+
+Поддерживаются два backend.
+
+## GS-232B / YAESU
+
+Прямой протокол:
+
+- TCP/Wi-Fi;
+- COM/USB;
+- Bluetooth virtual COM.
+
+Доступны:
+
+- connect/disconnect;
+- read position;
+- stop;
+- P36 360°;
+- P45 450°;
+- автоматическое сопровождение.
+
+## HAMLIB / rotctld
+
+Для других поворотных устройств используется стандартный `rotctld` TCP backend.
+
+По умолчанию:
+
+```text
+HOST 127.0.0.1
+PORT 4533
+```
+
+Kepler Orbit отправляет универсальные команды:
+
+```text
+p
+```
+
+получить AZ/EL,
+
+```text
+P az el
+```
+
+установить позицию,
+
+```text
+S
+```
+
+STOP.
+
+Модель поворотки, COM/USB, baudrate и аппаратные ограничения задаются уже в Hamlib/rotctld.
+
+Это позволяет использовать Kepler Orbit с большим числом устройств без добавления отдельного протокола под каждую модель.
+
+---
+
+## AUTOMATIC TRACKING
+
+Цели:
+
+- `SAT`;
+- `SUN`;
+- `MOON`.
+
+Параметры:
+
+- STEP;
+- PARK AZ;
+- PARK EL;
+- PARK AFTER LOS.
+
+При AUTO PASS и включённом SAT auto tracking поворотка следует за спутником, который программа автоматически сделала текущим.
+
+---
+
+# Автоматическое наблюдение без оператора
+
+Типовой сценарий:
+
+1. Обновить TLE.
+2. Обновить/загрузить SatNOGS или Doppler.SQF.
+3. Выбрать нужный профиль для каждого интересующего спутника.
+4. Рассчитать `PASSES`.
+5. Отметить нужные строки `AUTO`.
+6. Подключить трансивер.
+7. Подключить SDR при необходимости.
+8. Подключить поворотку и включить SAT AUTO TRACK.
+9. Включить `AUTO DOPPLER`.
+
+Дальше программа может последовательно обслуживать выбранные проходы:
+
+```text
+ожидание AOS
+    ↓
+выбор спутника
+    ↓
+восстановление его профиля
+    ↓
+первичная передача RX/TX + mode
+    ↓
+Doppler tracking
+    ↓
+rotator tracking
+    ↓
+LOS
+    ↓
+ожидание следующего AUTO pass
+```
+
+AUTO PASS **не передаёт PTT** и не предназначен для автоматической передачи в эфир без оператора. Он автоматизирует выбор спутника, частотный профиль, Doppler и механическое сопровождение.
+
+---
+
+# Настройки и файлы
+
+Основные пользовательские данные находятся в AppData и не зависят от каталога сборки Visual Studio.
+
+### settings.ini
+
+Человекочитаемые настройки программы.
+
+Хранятся, в частности:
+
+- QTH;
+- выбранные спутники;
+- активный спутник;
+- режим карты;
+- SAT LABELS;
+- ROTATOR HUD;
+- AOS/LOS SOUND;
+- UTC/LOC;
+- размеры окна;
+- CAT;
+- выбранный backend;
+- выбранные профили;
+- TX offset;
+- параметры поворотки.
+
+### satellites.tle
+
+Последний рабочий TLE автоматически восстанавливается при следующем запуске.
+
+### satnogs_transmitters.json
+
+Локальный кэш/импорт SatNOGS transmitter DB.
+
+### Natural Earth cache
+
+Карта Natural Earth загружается и кэшируется локально.
+
+---
+
+# Сборка из исходников
+
+1. Клонируйте репозиторий или распакуйте исходники.
+2. Откройте:
+
+```text
+KeplerOrbit.Windows.sln
+```
+
+3. В Visual Studio 2022 установите workload:
+
+```text
+.NET desktop development
+```
+
+4. Убедитесь, что установлен .NET 8 SDK.
+5. Дождитесь NuGet restore.
+6. Выберите `Release` или `Debug`.
+7. Выполните:
+
+```text
+Build → Build Solution
+```
+
+8. Запустите через `F5` либо из каталога сборки.
+
+Основной проект:
 
 ```text
 KeplerOrbit.Windows/KeplerOrbit.Windows.csproj
@@ -106,553 +749,113 @@ KeplerOrbit.Windows/KeplerOrbit.Windows.csproj
 
 ---
 
-# User guide
+# Типичные проблемы и диагностика
 
-## 1. ORBIT / MAP
+## IC-9700 отвечает на ping, но ICOM LAN не подключается
 
-The first tab contains observer/QTH settings, TLE controls, satellite selection and the 2D/3D orbit display.
+Проверьте:
 
-### QTH / OBSERVER
+- `Network Control = ON` на IC-9700;
+- IP;
+- порт `50001`;
+- USER/PASS;
+- Windows Firewall;
+- не занят ли сетевой интерфейс другой программой управления радио.
 
-You can enter either:
+Рабочая версия LAN-handshake умеет выводить диагностические стадии `DISCOVERY / READY / LOGIN / CI-V`.
 
-- Maidenhead locator, or
-- latitude / longitude / altitude.
+## COM PORT BUSY после OmniRig
 
-Typical workflow:
-
-1. Enter a locator such as `KO69AK`.
-2. Press **APPLY QTH**.
-3. The program converts the locator to coordinates.
-
-Or enter LAT/LON manually and use **LOCATOR ← COORDS**.
-
-The observer location is used for:
-
-- AZ / EL;
-- pass calculation;
-- range and range-rate calculation;
-- Doppler correction;
-- radio-horizon crossing;
-- rotator tracking.
-
-### TLE
-
-TLE data can be loaded or downloaded through the program. The current TLE set is saved automatically to:
+Нажмите:
 
 ```text
-%APPDATA%\UA1CFM\KeplerOrbit.Windows\satellites.tle
+RELEASE OMNIRIG
 ```
 
-At the next startup it is restored automatically. The internal ISS sample is used only if no valid saved TLE is available.
+При переключении на прямой COM программа также должна освобождать OmniRig автоматически.
 
-### ONE SATELLITE / ALL SELECTED
+## В профиле TX = 0
 
-- **ONE SATELLITE** — display only the current satellite.
-- **ALL SELECTED** — display the current satellite plus satellites marked in the display list.
+Это может быть нормальный RX-only профиль. В таком случае программа продолжает вести RX, а TX не отправляется.
 
-The current satellite is highlighted more strongly than the others.
+## SDR постоянно меняет выбранный вручную режим
 
-### Selecting a satellite on the map
+В текущей логике mode должен отправляться один раз при выборе спутника/профиля, затем идёт только частотное сопровождение.
 
-Double-click a satellite marker, orbit or visibility footprint on the 2D/3D view to make that satellite current.
+## Неправильный проход на радаре
 
-Selection is synchronized with the rest of the interface, including PASSES.
+Двойной клик по строке `PASSES` закрепляет именно выбранный проход. AZ/EL справа при этом всегда текущие.
 
-### 2D / 3D
+## Hamlib не соединяется
 
-The application supports:
-
-- **2D MAP** — equirectangular world map;
-- **3D GLOBE** — Earth globe with true orbital altitude.
-
-In 3D:
-
-- mouse wheel — zoom;
-- left-drag — rotate;
-- selecting TRACK / QTH / SUN / MOON resets manual rotation and returns to the selected reference view.
-
-### Display options
-
-- **SAT LABELS** — satellite names near markers.
-- **ROTATOR HUD** — current/target AZ and EL overlay.
-- **AOS / LOS SOUND** — audio notification when a displayed satellite crosses the radio horizon.
-- **UTC/LOC** — unchecked = UTC, checked = local Windows time.
-
-Orbit and visibility-line thickness can be adjusted in the ORBIT/MAP controls and is used in both 2D and 3D views.
+Сначала отдельно запустите `rotctld`, настройте в нём конкретную модель поворотки и убедитесь, что TCP-порт доступен. Затем в Kepler Orbit укажите тот же HOST/PORT.
 
 ---
 
-## 2. PASSES
-
-The PASSES tab calculates future satellite passes for the observer location.
-
-For each pass the table can show:
-
-- satellite name;
-- AOS;
-- MAX;
-- LOS;
-- maximum elevation;
-- AOS / MAX / LOS azimuths;
-- live/finished pass status;
-- progress for a currently active pass.
-
-### Double-clicking a pass
-
-Double-clicking a row:
-
-- makes its satellite current;
-- keeps the PASSES tab open;
-- keeps exactly the clicked row selected;
-- pins that exact pass to the radar display;
-- uses that row's AOS / MAX / LOS values on the left side of the radar.
-
-The **AZ / EL values on the right side of the radar always remain LIVE/NOW**. They are the current real position of the satellite and are not moved to AOS/MAX/LOS time.
-
-The radar path itself corresponds to the selected pass.
-
-### AUTO PASS
-
-v0.1.99 adds an **AUTO** column.
-
-Mark any calculated pass that should be handled automatically.
-
-At the pass AOS the program:
-
-1. makes the satellite current;
-2. selects and pins the exact checked pass;
-3. restores the previously selected frequency/transponder profile for that satellite;
-4. resets the one-time mode state;
-5. sends the initial frequency and modulation to connected CAT/SDR targets;
-6. continues Doppler frequency tracking during the pass.
-
-At LOS the current satellite remains selected until another checked AUTO pass reaches AOS.
-
-If selected passes overlap, the currently active AUTO pass keeps priority until its LOS, preventing one-second oscillation between satellites.
-
-After recalculating passes, AUTO marks are preserved when the pass can still be matched by NORAD + AOS.
-
-This mode is intended for unattended or template-style monitoring.
-
----
-
-## 3. TRANSCEIVER / DOPPLER
-
-This tab combines satellite frequency profiles, Doppler calculation, transceiver CAT and SDR output.
-
-## Frequency profiles
-
-Enable:
+# Структура репозитория
 
 ```text
-USE PROFILE (Doppler.SQF / SatNOGS DB)
+KeplerOrbit.Windows.sln
+KeplerOrbit.Windows/
+    MainWindow.xaml
+    MainWindow.xaml.cs
+    OrbitCanvas.cs
+    PassPredictor.cs
+    PassSkyPlot.cs
+    Sgp4Engine.cs
+    SatelliteFrequencyStore.cs
+    SatnogsTransmitters.cs
+    TransceiverCat.cs
+    IcomLan.cs
+    SdrReceivers.cs
+    Gs232Links.cs
+    HamlibRotctld.cs
+    SettingsStore.cs
+    AudioCues.cs
+    NaturalEarthMap.cs
+    ...
+docs/
+    screenshots/
+README.md
 ```
 
-when frequencies and modes should come from the selected satellite profile.
+---
 
-Disable it to use manually entered RX/TX frequencies.
+# Используемые данные и компоненты
 
-### Doppler.SQF
+- **SGP.NET 1.6.2** — SGP4/SDP4.
+- **Natural Earth 1:50m** — географическая карта, public domain.
+- **SatNOGS DB** — источник открытых данных о спутниковых передатчиках.
+- **SatPC32 Doppler.SQF** — поддерживаемый пользовательский формат профилей.
+- **OmniRig** — опциональный внешний CAT backend.
+- **Hamlib rotctld** — опциональный внешний backend поворотки.
 
-Use:
+См. также `THIRD_PARTY_NOTICES.txt` в исходном архиве проекта.
 
-- **IMPORT Doppler.SQF** — choose an external SatPC32 `Doppler.sqf` file;
-- **RELOAD Doppler.SQF** — re-read the currently selected file.
+---
 
-The SQF file is treated as **read-only**. Kepler Orbit does not modify it.
+# Статус проекта
 
-The application supports satellites with multiple rows/transponders and attempts to match profile names to the TLE satellite/NORAD entry.
-
-### SatNOGS DB
-
-Two methods are available:
-
-- **SatNOGS DB ONLINE** — download the transmitter database;
-- **IMPORT SatNOGS JSON** — load previously saved SatNOGS transmitter JSON.
-
-A local copy is cached in:
+Kepler Orbit развивается как единое рабочее место спутниковой любительской станции:
 
 ```text
-%APPDATA%\UA1CFM\KeplerOrbit.Windows\satnogs_transmitters.json
+TLE / SGP4
+   +
+2D / 3D orbit view
+   +
+PASSES / AUTO PASS
+   +
+Doppler.SQF / SatNOGS
+   +
+Icom CI-V / Icom LAN / OmniRig
+   +
+SDR
+   +
+GS-232B / Hamlib
 ```
 
-SatNOGS and SQF profiles can coexist in the same profile selector.
-
-### Remembered profile per satellite
-
-The program remembers the last selected profile separately for each satellite/NORAD, so an automatic return to that satellite uses its previously selected transponder/profile.
-
-### RX-only profiles
-
-If a profile contains a valid RX/downlink frequency but no uplink:
-
-- RX is still considered valid;
-- Doppler is calculated for RX;
-- only RX is sent;
-- TX is not sent as `0 Hz`;
-- the display shows an RX-only state.
-
-Equal non-zero RX and TX frequencies are valid and are not treated as an error.
+Цель — максимально автоматизировать подготовленное наблюдение спутников, сохранив возможность ручного вмешательства оператора в частоту, режим, выбор прохода и управление оборудованием.
 
 ---
 
-## Doppler logic
-
-For downlink RX the program follows the frequency received at the station after Doppler shift.
-
-For uplink TX the correction is applied in the opposite direction so that the nominal uplink frequency arrives at the satellite.
-
-Controls include:
-
-- **NOR / REV** — direction used when transferring manual tuning offset between RX and TX;
-- **AUTO DOPPLER** — periodically send updated frequencies;
-- **FOLLOW RADIO DIAL** — preserve a manual tuning offset read from the transceiver;
-- **CAT UPDATE** — CAT update interval;
-- **TX FREQUENCY OFFSET** — independent manual TX-only correction.
-
-### TX FREQUENCY OFFSET
-
-The slider is centered at `0 Hz` and has a compact symmetric scale:
-
-```text
--MAX   -MAX/2   0   +MAX/2   +MAX
-```
-
-`MAX ± Hz` sets both negative and positive limits. For example, `10000` gives a range from `-10 kHz` to `+10 kHz`.
-
-The correction is applied only to TX and does not change RX.
-
----
-
-# Transceiver CAT
-
-## ICOM CI-V / COM
-
-Use this backend for direct serial CI-V.
-
-Configure:
-
-- COM port;
-- baud rate;
-- CI-V address.
-
-Right-click the **CI-V ADDR** field to open presets for common Icom radios, including IC-9700, IC-905, IC-705, IC-7610, IC-7300, IC-9100 and others.
-
-For IC-9700 the default CI-V address is:
-
-```text
-A2
-```
-
-For native IC-9700 satellite operation the intended mapping is:
-
-```text
-MAIN = RX / downlink
-SUB  = TX / uplink
-```
-
-The program does not control PTT.
-
-## ICOM LAN
-
-Kepler Orbit includes native Icom network control and has been tested with IC-9700.
-
-Typical IC-9700 network parameters:
-
-```text
-Control UDP : 50001
-Serial/CI-V : 50002
-CI-V address: A2
-```
-
-In Kepler Orbit select **ICOM LAN** and enter:
-
-- radio IP address;
-- port `50001`;
-- Network User ID;
-- Network User password;
-- CI-V address.
-
-The LAN connection performs Icom discovery/ready/authentication and opens the CI-V stream on UDP 50002.
-
-The connection code tolerates repeated I-AM-HERE packets during READY negotiation, which some IC-9700 sessions produce.
-
-The network password is saved using Windows DPAPI and is encrypted for the current Windows user.
-
-## OmniRig
-
-Select **OMNIRIG**, choose `RIG 1` or `RIG 2`, then use **OMNIRIG SETUP** to configure the installed OmniRig instance.
-
-**RELEASE OMNIRIG** explicitly releases OmniRig COM objects so a physical COM port can be used again by direct CI-V or another application.
-
-For IC-9700 satellite work, the special `IC-9700PST` profile is supported. RX and TX are handled through the profile's VFOA/VFOB satellite sequence rather than ordinary split operation.
-
-Frequency and mode initialization are separated so that modulation is sent once for the newly selected satellite/profile and normal Doppler updates continue with frequency only.
-
----
-
-# SDR receiver output
-
-The **SDR RECEIVER • RX ONLY** block sends only the Doppler-corrected downlink frequency.
-
-Supported output methods in v0.1.99:
-
-### KENWOOD CAT / COM
-
-Intended for software such as HDSDR through a virtual serial pair or compatible CAT interface.
-
-Configure:
-
-- COM port;
-- baud rate.
-
-### RIGCTL / TCP
-
-Intended for SDR software/plugins exposing a rigctl-compatible TCP server, for example SDR++ Rigctl Server or an SDR# rigctl/Gpredict-compatible plugin.
-
-Configure:
-
-- host;
-- TCP port.
-
-### SDR modulation behavior
-
-When the satellite or profile changes, the RX modulation from the active **Doppler.SQF or SatNOGS profile** is sent once with the first tuning operation.
-
-After that, Kepler Orbit updates **frequency only**.
-
-This intentionally allows the operator to change USB/FM/CW/LSB etc. manually in SDR software without Kepler Orbit forcing the modulation back every Doppler update.
-
----
-
-## 4. ROTATOR
-
-Kepler Orbit supports both direct GS-232B/Yaesu control and Hamlib `rotctld`.
-
-### GS-232B / Yaesu
-
-Connection methods:
-
-- Wi-Fi / TCP;
-- COM / USB serial;
-- Bluetooth Classic through a Windows virtual COM port.
-
-Supported controls include:
-
-- connect/disconnect;
-- position readback;
-- STOP;
-- P36 / P45 range modes;
-- manual target;
-- PARK;
-- automatic tracking.
-
-### Hamlib / rotctld
-
-Choose:
-
-```text
-HAMLIB / rotctld
-```
-
-Kepler Orbit then communicates with the standard rotctld network service instead of implementing every physical rotator protocol itself.
-
-Default rotctld TCP port:
-
-```text
-4533
-```
-
-Typical local configuration:
-
-```text
-HOST: 127.0.0.1
-PORT: 4533
-```
-
-The actual rotator model, COM/USB connection and protocol are configured in Hamlib/rotctld.
-
-Kepler Orbit uses the high-level operations needed for:
-
-- AZ/EL readback;
-- position commands;
-- STOP;
-- SAT tracking;
-- SUN tracking;
-- MOON tracking;
-- PARK.
-
-### Automatic tracking
-
-The ROTATOR tab can track:
-
-- current satellite;
-- Sun;
-- Moon.
-
-`PARK AFTER LOS` returns the antenna system to the configured park position after loss of signal when enabled.
-
----
-
-# AOS / LOS sound
-
-When **AOS / LOS SOUND** is enabled, Kepler Orbit plays a generated PCM cue through the standard Windows audio output when a displayed satellite crosses the radio horizon.
-
-The current sound design uses short tones followed by a longer final tone, with different final pitch direction for AOS and LOS.
-
-No external WAV/MP3 files or special audio device are required.
-
----
-
-# Settings and persistent files
-
-User data is stored under:
-
-```text
-%APPDATA%\UA1CFM\KeplerOrbit.Windows\
-```
-
-Important files:
-
-```text
-settings.ini               program settings
-satellites.tle             last saved TLE data
-satnogs_transmitters.json  local SatNOGS cache, when used
-```
-
-`settings.ini` is a human-readable INI file and includes sections such as:
-
-- WINDOW
-- OBSERVER
-- SATELLITES
-- MAP
-- PASSES
-- ROTATOR
-- TRANSCEIVER
-
-The program stores window geometry, QTH, selected satellites, active satellite, display mode, map options, time display mode, rotator parameters, CAT settings, SDR settings and frequency-profile selections.
-
-The Icom LAN password is stored as a DPAPI-protected value rather than plain text.
-
----
-
-# Recommended first setup
-
-A practical first-start sequence is:
-
-1. Enter your **QTH / Observer** coordinates or Maidenhead locator.
-2. Load or download a current TLE set.
-3. Select satellites to display.
-4. Calculate PASSES.
-5. Import `Doppler.sqf` and/or load SatNOGS DB.
-6. For each important satellite, select the desired transponder/profile once.
-7. Configure transceiver CAT:
-   - Icom COM, or
-   - Icom LAN, or
-   - OmniRig.
-8. Optionally configure SDR output.
-9. Optionally configure the rotator.
-10. Enable AUTO DOPPLER.
-11. Mark required passes in the PASSES **AUTO** column for unattended operation.
-
----
-
-# Example unattended pass workflow
-
-Assume several future passes are marked AUTO.
-
-Before AOS:
-
-- Kepler Orbit leaves the current equipment state unchanged.
-
-At AOS:
-
-- the marked satellite becomes current;
-- the exact pass is selected;
-- its saved profile is restored;
-- transceiver RX/TX mode is initialized once;
-- SDR RX mode is initialized once;
-- initial Doppler-corrected frequency is sent;
-- rotator tracking follows the current satellite if AUTO TRACK is enabled.
-
-During the pass:
-
-- Doppler frequencies continue to update;
-- modulation is not repeatedly forced;
-- the radar displays the selected pass;
-- live AZ/EL remain current real-time values.
-
-At LOS:
-
-- Doppler operation for that pass ends naturally;
-- optional PARK AFTER LOS can park the rotator;
-- the satellite remains current until the next marked pass reaches AOS.
-
----
-
-# Troubleshooting
-
-## IC-9700 LAN: radio does not answer
-
-Check:
-
-- the radio answers `ping` at the configured IP;
-- Network Control is enabled in the IC-9700;
-- UDP 50001/50002 are configured as expected;
-- Windows Firewall allows Kepler Orbit on the private network;
-- another Icom network client is not interfering with the session;
-- login and password match Network User settings.
-
-## COM port is busy after OmniRig
-
-Use **RELEASE OMNIRIG** before switching to direct CI-V. The program releases its OmniRig COM objects, but another external OmniRig client may still hold the physical serial port.
-
-## Doppler profile shows TX missing
-
-This is valid for an RX-only transmitter/profile. v0.1.99 sends RX normally and does not transmit a fake `0 Hz` TX value.
-
-## SDR modulation changes back unexpectedly
-
-For v0.1.99 mode is sent only once after satellite/profile selection. Afterwards the program should send frequency only. Manual mode changes in SDR software are therefore allowed.
-
-## Satellite selected from PASSES shows another pass on radar
-
-In v0.1.99 a double-click pins the exact clicked pass. AOS/MAX/LOS and the radar path belong to that pass, while AZ/EL remain live.
-
----
-
-# Data sources and third-party components
-
-- **SGP.NET 1.6.2** — SGP4/SDP4 orbit propagation.
-- **Natural Earth 1:50m** — geographic map data, public domain.
-- **SatNOGS DB** — optional transmitter data source.
-- **SatPC32 Doppler.SQF** — optional user-selected read-only profile source.
-- **OmniRig** — optional external CAT automation layer.
-- **Hamlib rotctld** — optional external rotator-control backend.
-
-See `THIRD_PARTY_NOTICES.txt` in the project for bundled notices and attribution information.
-
----
-
-# Current v0.1.99 highlight — AUTO PASS
-
-The key addition in v0.1.99 is the **AUTO** column in PASSES.
-
-It turns the pass list into a simple unattended observation schedule: select the exact passes you want, leave the station running, and Kepler Orbit can promote each selected satellite to current at AOS, restore its profile and begin the already configured CAT/SDR/rotator workflow.
-
----
-
-# Project status
-
-Kepler Orbit for Windows is an actively developed amateur-radio project. Hardware behavior can depend on transceiver firmware, CAT profile, Windows serial/network configuration, SDR plugin and rotator controller implementation.
-
-For station use, verify frequency direction, mode and rotator limits with your own equipment before leaving the station unattended.
-
----
-
-## Author
-
-**UA1CFM**
-
-Copyright © UA1CFM
+**Copyright © UA1CFM**
